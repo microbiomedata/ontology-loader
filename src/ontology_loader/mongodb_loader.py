@@ -114,13 +114,8 @@ def get_mongo_connection_string(db_config) -> str:
     """
     Generate a formatted MongoDB connection string from a db_config object.
 
-    Args:
-    ----
-        db_config: An object containing MongoDB connection parameters.
-
-    Returns:
-    -------
-        str: A properly formatted MongoDB connection string.
+    :param db_config: An object containing MongoDB connection parameters.
+    :return: A properly formatted MongoDB connection string.
 
     """
     # Handle MongoDB connection string variations
