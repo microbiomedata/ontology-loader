@@ -1,4 +1,4 @@
-## ontology_loader
+# ontology_loader
 
 A suite of tools to configure and load an ontology from the OboFoundary into the data object for OntologyClass as 
 specified by the NMDC schema.
@@ -26,7 +26,7 @@ The pymongo path is a *bypass*, not a permanent split. Upstream issue [`linkml/l
 
 ## Development Environment
 
-#### Pre-requisites
+### Pre-requisites
 
 - >=Python 3.12
 - Poetry
@@ -40,7 +40,7 @@ The pymongo path is a *bypass*, not a permanent split. Upstream issue [`linkml/l
 % docker run -d --name mongodb-container -p 27018:27017 mongo
 ```
 
-#### MongoDB Connection Settings
+### MongoDB Connection Settings
 
 When connecting to MongoDB, you need to set the correct environment variables depending on where your code is running:
 
@@ -60,7 +60,7 @@ When connecting to MongoDB, you need to set the correct environment variables de
 
 The Docker container networking uses container names (like 'mongo') for internal communication, while your host machine must use 'localhost' with the mapped port (27018).
 
-#### Basic mongosh commands
+### Basic mongosh commands
 ```bash
 % docker ps
 % docker exec -it [mongodb-container-id] bash
@@ -74,7 +74,7 @@ The Docker container networking uses container names (like 'mongo') for internal
 % db.ontology_class_set.find( { id: { $regex: /^ENVO/ } } ).pretty()
 ``` 
 
-#### Command line
+### Command line
 
 ```bash
 % poetry install
@@ -91,12 +91,12 @@ Five flags:
 - `--closure {combined|isa|partof|all|none}` — default `combined`. Repeatable; values combine. `all` and `none` are exclusive.
 - `--exclude-descendants-of <CURIE>` — optional, repeatable. Omits the proper `rdfs:subClassOf` descendants of each CURIE while keeping the CURIE itself. See "Excluding subtrees" below.
 
-##### Modes
+#### Modes
 
 - **`meticulous`** (default): Preserves 0.2.x behavior — pure linkml-store, per-item upsert, force-refresh of the pystow cache on every run, TSV reports (`ontology_updates.tsv`, `ontology_inserts.tsv`, `ontology_relation_inserts.tsv`) written to `--report-directory`. Use this for incremental updates of an already-loaded ontology.
 - **`fast-initial`**: Maximum-throughput first-time install. Raw pymongo `insert_many(ordered=False)`, no upsert, no pre-read, no report tracking, no TSV writes. Reuses the pystow cache if present (downloads only when missing). Reruns against an already-populated collection skip documents that already exist (logged, not duplicated) rather than failing, so this is safe to retry. The one prerequisite: the target collection must already be free of duplicate `id` / `(subject, predicate, object)` values, since a genuinely dirty collection fails the one-time unique-index build this mode relies on. Expected ~3-5x faster than `meticulous` on large ontologies (e.g. NCBITaxon's 2.7M classes + 54.7M relations).
 
-##### Closure shorthands
+#### Closure shorthands
 
 - `--closure combined` (default): emits `entailed_isa_partof_closure` (rdfs:subClassOf ∪ BFO:0000050).
 - `--closure isa`: emits `entailed_isa_closure` (rdfs:subClassOf only).
@@ -106,17 +106,17 @@ Five flags:
 
 Repeat the flag to combine specific closures: `--closure isa --closure partof` emits both `entailed_isa_closure` and `entailed_partof_closure`.
 
-#### Running the tests
+### Running the tests
 ```bash
 % make test
 ```
 
-#### Running the linter
+### Running the linter
 ```bash
 % make lint
 ```
 
-#### Python API
+### Python API
 
 ```bash
 pip install nmdc-ontology-loader
@@ -135,7 +135,7 @@ OntologyLoaderController(
 ).run_ontology_loader()
 ```
 
-##### Fast first-time install of a large ontology
+#### Fast first-time install of a large ontology
 
 ```python
 OntologyLoaderController(
@@ -145,7 +145,7 @@ OntologyLoaderController(
 ).run_ontology_loader()
 ```
 
-##### Multiple ontologies in one invocation
+#### Multiple ontologies in one invocation
 
 ```python
 OntologyLoaderController(
@@ -154,7 +154,7 @@ OntologyLoaderController(
 ).run_ontology_loader()
 ```
 
-##### Using with an existing MongoDB connection
+#### Using with an existing MongoDB connection
 
 If you already have a MongoDB connection (e.g., in a Dagster/Dagit job), pass it directly:
 
@@ -174,7 +174,7 @@ OntologyLoaderController(
 
 > **Note**: When passing an existing MongoDB client, you must also provide `db_name`. The database name cannot be auto-determined from a MongoClient instance.
 
-#### Migrating from 0.2.x
+### Migrating from 0.2.x
 
 The 0.2.x constructor signature (`source_ontology`, `output_directory`, `generate_reports`, `mongo_client`, `db_name`) continues to work as deprecated aliases. The exact call site in nmdc-runtime's Dagster `load_ontology` op runs unchanged under 0.3.0; two `DeprecationWarning` lines appear in the logs as a nudge.
 
