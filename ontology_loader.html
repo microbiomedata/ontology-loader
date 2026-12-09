@@ -42,8 +42,10 @@
   </form>
 </div>
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
-              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
 <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command-line options</a></li>
+<li class="toctree-l1"><a class="reference internal" href="loading-and-updating.html">Loading and updating ontologies</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="modules.html">ontology_loader</a><ul class="current">
 <li class="toctree-l2 current"><a class="current reference internal" href="#">ontology_loader package</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#submodules">Submodules</a></li>
@@ -128,12 +130,11 @@
 <dt class="sig sig-object py" id="ontology_loader.mongo_db_config.MongoDBConfig.has_existing_client">
 <span class="sig-name descname"><span class="pre">has_existing_client</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ontology_loader.mongo_db_config.MongoDBConfig.has_existing_client" title="Link to this definition"></a></dt>
 <dd><p>Check if an existing MongoDB client has been set.</p>
-<section id="returns">
-<h3>Returns<a class="headerlink" href="#returns" title="Link to this heading"></a></h3>
-<blockquote>
-<div><p>bool: True if an existing client is available, False otherwise</p>
-</div></blockquote>
-</section>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>True if an existing client is available, False otherwise</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -141,12 +142,11 @@
 <span class="sig-name descname"><span class="pre">set_existing_client</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">client</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ontology_loader.mongo_db_config.MongoDBConfig.set_existing_client" title="Link to this definition"></a></dt>
 <dd><p>Set an existing MongoDB client instance.</p>
 <p>When set, this client will be used instead of creating a new connection.</p>
-<section id="args">
-<h3>Args:<a class="headerlink" href="#args" title="Link to this heading"></a></h3>
-<blockquote>
-<div><p>client: An existing pymongo.MongoClient instance</p>
-</div></blockquote>
-</section>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>client</strong> – An existing pymongo.MongoClient instance</p>
+</dd>
+</dl>
 </dd></dl>
 
 </dd></dl>
@@ -233,21 +233,15 @@ Sierra’s 0.2.x behavior. For maximum-throughput first-time loads, see
 <dt class="sig sig-object py" id="ontology_loader.mongodb_loader.get_mongo_connection_string">
 <span class="sig-prename descclassname"><span class="pre">ontology_loader.mongodb_loader.</span></span><span class="sig-name descname"><span class="pre">get_mongo_connection_string</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">db_config</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ontology_loader.mongodb_loader.get_mongo_connection_string" title="Link to this definition"></a></dt>
 <dd><p>Generate a formatted MongoDB connection string from a db_config object.</p>
-<section id="id1">
-<h3>Args:<a class="headerlink" href="#id1" title="Link to this heading"></a></h3>
-<blockquote>
-<div><p>db_config: An object containing MongoDB connection parameters.</p>
-</div></blockquote>
-</section>
-<section id="id2">
-<h3>Returns:<a class="headerlink" href="#id2" title="Link to this heading"></a></h3>
-<blockquote>
-<div><p>str: A properly formatted MongoDB connection string.</p>
-</div></blockquote>
-</section>
 <dl class="field-list simple">
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span></p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>db_config</strong> – An object containing MongoDB connection parameters.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A properly formatted MongoDB connection string.</p>
 </dd>
 </dl>
 </dd></dl>

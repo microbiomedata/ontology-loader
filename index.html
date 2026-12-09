@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Welcome to ontology_loader’s documentation! &mdash; ontology-loader 0.0.0 documentation</title>
+  <title>ontology_loader &mdash; ontology-loader 0.0.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -20,7 +20,7 @@
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="ontology_loader" href="modules.html" /> 
+    <link rel="next" title="Command-line options" href="cli.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -42,8 +42,10 @@
   </form>
 </div>
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
-              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command-line options</a></li>
+<li class="toctree-l1"><a class="reference internal" href="loading-and-updating.html">Loading and updating ontologies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="modules.html">ontology_loader</a></li>
 </ul>
 
@@ -61,7 +63,7 @@
           <div role="navigation" aria-label="Page navigation">
   <ul class="wy-breadcrumbs">
       <li><a href="#" class="icon icon-home" aria-label="Home"></a></li>
-      <li class="breadcrumb-item active">Welcome to ontology_loader’s documentation!</li>
+      <li class="breadcrumb-item active">ontology_loader</li>
       <li class="wy-breadcrumbs-aside">
             <a href="_sources/index.rst.txt" rel="nofollow"> View page source</a>
       </li>
@@ -71,32 +73,349 @@
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
              
-  <section id="welcome-to-ontology-loader-s-documentation">
-<h1>Welcome to ontology_loader’s documentation!<a class="headerlink" href="#welcome-to-ontology-loader-s-documentation" title="Link to this heading"></a></h1>
-<div class="toctree-wrapper compound">
-<p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+  <section id="ontology-loader">
+<h1>ontology_loader<a class="headerlink" href="#ontology-loader" title="Link to this heading"></a></h1>
+<p>A suite of tools to configure and load an ontology from the OboFoundary into the data object for OntologyClass as
+specified by the NMDC schema.</p>
+<section id="architecture-mongodb-access-patterns">
+<h2>Architecture: MongoDB access patterns<a class="headerlink" href="#architecture-mongodb-access-patterns" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">MongoDBLoader</span></code> reaches MongoDB through two paths simultaneously — a deliberate hybrid, not an oversight.</p>
+<p><strong>linkml-store.</strong> Used for schema-aware setup and for any path where per-document work is acceptable:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Client(handle=...)</span></code> / <code class="docutils literal notranslate"><span class="pre">attach_database(...)</span></code> — declarative connection that integrates with NMDC’s LinkML schema tooling.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">db.create_collection(name,</span> <span class="pre">recreate_if_exists=False)</span></code> — idempotent collection setup.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">collection.index(...)</span></code> — idempotent index declaration on <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">name</span></code> (class collection) and <code class="docutils literal notranslate"><span class="pre">(subject,</span> <span class="pre">predicate,</span> <span class="pre">object)</span></code> (relation collection).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">_handle_obsolete_terms</span></code> — per-item processing of the small obsolete subset.</p></li>
+</ul>
+<p><strong>Raw pymongo.</strong> Used only for the bulk-upsert phase, exposed via the lazy <code class="docutils literal notranslate"><span class="pre">MongoDBLoader._py_db</span></code> property:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">py_collection.bulk_write([UpdateOne(...upsert=True),</span> <span class="pre">...],</span> <span class="pre">ordered=False)</span></code>.</p></li>
+</ul>
+<section id="why-both">
+<h3>Why both?<a class="headerlink" href="#why-both" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">linkml_store.api.stores.mongodb.mongodb_collection.upsert</span></code> (as of the version pinned here) iterates per-item with <code class="docutils literal notranslate"><span class="pre">find_one</span></code> followed by <code class="docutils literal notranslate"><span class="pre">update_one</span></code>/<code class="docutils literal notranslate"><span class="pre">insert_one</span></code>. For small ontologies, that’s fine. For larger ones, it’s too slow.</p>
+<p>The pymongo path is a <em>bypass</em>, not a permanent split. Upstream issue <a class="reference external" href="https://github.com/linkml/linkml-store/issues/77"><code class="docutils literal notranslate"><span class="pre">linkml/linkml-store#77</span></code></a> tracks adding <code class="docutils literal notranslate"><span class="pre">bulk_write</span></code> support to linkml-store.</p>
+</section>
+</section>
+<section id="development-environment">
+<h2>Development Environment<a class="headerlink" href="#development-environment" title="Link to this heading"></a></h2>
+<section id="pre-requisites">
+<h3>Pre-requisites<a class="headerlink" href="#pre-requisites" title="Link to this heading"></a></h3>
 <ul>
+<li><blockquote>
+<div><p>=Python 3.12</p>
+</div></blockquote>
+</li>
+<li><p>Poetry</p></li>
+<li><p>Docker</p></li>
+<li><p>MongoDB</p></li>
+<li><p>NMDC materialized schema</p></li>
+<li><p>ENV variable for MONGO_PASSWORD (or pass it in via the cli/runner itself directly)</p></li>
+</ul>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>docker<span class="w"> </span>pull<span class="w"> </span>mongo
+%<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>mongodb-container<span class="w"> </span>-p<span class="w"> </span><span class="m">27018</span>:27017<span class="w"> </span>mongo
+</pre></div>
+</div>
+</section>
+<section id="mongodb-connection-settings">
+<h3>MongoDB Connection Settings<a class="headerlink" href="#mongodb-connection-settings" title="Link to this heading"></a></h3>
+<p>When connecting to MongoDB, you need to set the correct environment variables depending on where your code is running:</p>
+<ol class="arabic">
+<li><p>When running from your local machine (CLI or tests):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">MONGO_HOST</span><span class="o">=</span>localhost
+<span class="nb">export</span><span class="w"> </span><span class="nv">MONGO_PORT</span><span class="o">=</span><span class="m">27018</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">ENABLE_DB_TESTS</span><span class="o">=</span><span class="nb">true</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">MONGO_PASSWORD</span><span class="o">=</span><span class="s2">"your_valid_password"</span>
+</pre></div>
+</div>
+</li>
+<li><p>When running inside Docker containers:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">MONGO_HOST</span><span class="o">=</span>mongo
+<span class="nb">export</span><span class="w"> </span><span class="nv">MONGO_PORT</span><span class="o">=</span><span class="m">27017</span>
+</pre></div>
+</div>
+</li>
+</ol>
+<p>The Docker container networking uses container names (like ‘mongo’) for internal communication, while your host machine must use ‘localhost’ with the mapped port (27018).</p>
+</section>
+<section id="basic-mongosh-commands">
+<h3>Basic mongosh commands<a class="headerlink" href="#basic-mongosh-commands" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>docker<span class="w"> </span>ps
+%<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span><span class="o">[</span>mongodb-container-id<span class="o">]</span><span class="w"> </span>bash
+%<span class="w"> </span>mongosh<span class="w"> </span>mongodb://admin:root@mongo:27017/nmdc?authSource<span class="o">=</span>admin
+%<span class="w"> </span>show<span class="w"> </span>dbs
+%<span class="w"> </span>use<span class="w"> </span>nmdc
+%<span class="w"> </span>db.ontology_class_set.find<span class="o">()</span>.pretty<span class="o">()</span>
+%<span class="w"> </span>db.ontology_relation_set.find<span class="o">()</span>.pretty<span class="o">()</span>
+%<span class="w"> </span>db.ontology_class_set.find<span class="o">(</span><span class="w"> </span><span class="o">{</span><span class="w"> </span>id:<span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nv">$regex</span>:<span class="w"> </span>/^PO/<span class="w"> </span><span class="o">}</span><span class="w"> </span><span class="o">}</span><span class="w"> </span><span class="o">)</span>.pretty<span class="o">()</span>
+%<span class="w"> </span>db.ontology_class_set.find<span class="o">(</span><span class="w"> </span><span class="o">{</span><span class="w"> </span>id:<span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nv">$regex</span>:<span class="w"> </span>/^UBERON/<span class="w"> </span><span class="o">}</span><span class="w"> </span><span class="o">}</span><span class="w"> </span><span class="o">)</span>.pretty<span class="o">()</span>
+%<span class="w"> </span>db.ontology_class_set.find<span class="o">(</span><span class="w"> </span><span class="o">{</span><span class="w"> </span>id:<span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nv">$regex</span>:<span class="w"> </span>/^ENVO/<span class="w"> </span><span class="o">}</span><span class="w"> </span><span class="o">}</span><span class="w"> </span><span class="o">)</span>.pretty<span class="o">()</span>
+</pre></div>
+</div>
+</section>
+<section id="command-line">
+<h3>Command line<a class="headerlink" href="#command-line" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>poetry<span class="w"> </span>install
+%<span class="w"> </span>poetry<span class="w"> </span>run<span class="w"> </span>ontology_loader<span class="w"> </span>--help
+%<span class="w"> </span>poetry<span class="w"> </span>run<span class="w"> </span>ontology_loader<span class="w"> </span>--source-ontology<span class="w"> </span>envo
+%<span class="w"> </span>poetry<span class="w"> </span>run<span class="w"> </span>ontology_loader<span class="w"> </span>--source-ontology<span class="w"> </span>envo<span class="w"> </span>--source-ontology<span class="w"> </span>po<span class="w"> </span>--source-ontology<span class="w"> </span>uberon
+</pre></div>
+</div>
+<p>Five flags:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">--source-ontology</span> <span class="pre">&lt;name&gt;</span></code> — required, repeatable. Lowercase prefix (envo, po, uberon, ncbitaxon, …). Multiple ontologies are processed sequentially in the given order.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--report-directory</span> <span class="pre">&lt;dir&gt;</span></code> — TSV report destination (only used in <code class="docutils literal notranslate"><span class="pre">meticulous</span></code> mode). Defaults to a fresh temp directory.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">{meticulous|fast-initial}</span></code> — default <code class="docutils literal notranslate"><span class="pre">meticulous</span></code>. See “Modes” below.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--closure</span> <span class="pre">{combined|isa|partof|all|none}</span></code> — default <code class="docutils literal notranslate"><span class="pre">combined</span></code>. Repeatable; values combine. <code class="docutils literal notranslate"><span class="pre">all</span></code> and <code class="docutils literal notranslate"><span class="pre">none</span></code> are exclusive.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--exclude-descendants-of</span> <span class="pre">&lt;CURIE&gt;</span></code> — optional, repeatable. Omits the proper <code class="docutils literal notranslate"><span class="pre">rdfs:subClassOf</span></code> descendants of each CURIE while keeping the CURIE itself. See “Excluding subtrees” below.</p></li>
+</ul>
+<section id="modes">
+<h4>Modes<a class="headerlink" href="#modes" title="Link to this heading"></a></h4>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">meticulous</span></code></strong> (default): Preserves 0.2.x behavior — pure linkml-store, per-item upsert, force-refresh of the pystow cache on every run, TSV reports (<code class="docutils literal notranslate"><span class="pre">ontology_updates.tsv</span></code>, <code class="docutils literal notranslate"><span class="pre">ontology_inserts.tsv</span></code>, <code class="docutils literal notranslate"><span class="pre">ontology_relation_inserts.tsv</span></code>) written to <code class="docutils literal notranslate"><span class="pre">--report-directory</span></code>. Use this for incremental updates of an already-loaded ontology.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">fast-initial</span></code></strong>: Maximum-throughput first-time install. Raw pymongo <code class="docutils literal notranslate"><span class="pre">insert_many(ordered=False)</span></code>, no upsert, no pre-read, no report tracking, no TSV writes. Reuses the pystow cache if present (downloads only when missing). Reruns against an already-populated collection skip documents that already exist (logged, not duplicated) rather than failing, so this is safe to retry. The one prerequisite: the target collection must already be free of duplicate <code class="docutils literal notranslate"><span class="pre">id</span></code> / <code class="docutils literal notranslate"><span class="pre">(subject,</span> <span class="pre">predicate,</span> <span class="pre">object)</span></code> values, since a genuinely dirty collection fails the one-time unique-index build this mode relies on. Expected ~3-5x faster than <code class="docutils literal notranslate"><span class="pre">meticulous</span></code> on large ontologies (e.g. NCBITaxon’s 2.7M classes + 54.7M relations).</p></li>
+</ul>
+</section>
+<section id="closure-shorthands">
+<h4>Closure shorthands<a class="headerlink" href="#closure-shorthands" title="Link to this heading"></a></h4>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">--closure</span> <span class="pre">combined</span></code> (default): emits <code class="docutils literal notranslate"><span class="pre">entailed_isa_partof_closure</span></code> (rdfs:subClassOf ∪ BFO:0000050).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--closure</span> <span class="pre">isa</span></code>: emits <code class="docutils literal notranslate"><span class="pre">entailed_isa_closure</span></code> (rdfs:subClassOf only).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--closure</span> <span class="pre">partof</span></code>: emits <code class="docutils literal notranslate"><span class="pre">entailed_partof_closure</span></code> (BFO:0000050 only).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--closure</span> <span class="pre">all</span></code>: shorthand for <code class="docutils literal notranslate"><span class="pre">--closure</span> <span class="pre">combined</span> <span class="pre">--closure</span> <span class="pre">isa</span> <span class="pre">--closure</span> <span class="pre">partof</span></code>. Exclusive.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--closure</span> <span class="pre">none</span></code>: emit no ancestry closure, only direct relationships. Exclusive.</p></li>
+</ul>
+<p>Repeat the flag to combine specific closures: <code class="docutils literal notranslate"><span class="pre">--closure</span> <span class="pre">isa</span> <span class="pre">--closure</span> <span class="pre">partof</span></code> emits both <code class="docutils literal notranslate"><span class="pre">entailed_isa_closure</span></code> and <code class="docutils literal notranslate"><span class="pre">entailed_partof_closure</span></code>.</p>
+</section>
+</section>
+<section id="running-the-tests">
+<h3>Running the tests<a class="headerlink" href="#running-the-tests" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>make<span class="w"> </span><span class="nb">test</span>
+</pre></div>
+</div>
+</section>
+<section id="running-the-linter">
+<h3>Running the linter<a class="headerlink" href="#running-the-linter" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>make<span class="w"> </span>lint
+</pre></div>
+</div>
+</section>
+<section id="python-api">
+<h3>Python API<a class="headerlink" href="#python-api" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>nmdc-ontology-loader
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">ontology_loader.ontology_load_controller</span><span class="w"> </span><span class="kn">import</span> <span class="n">OntologyLoaderController</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+
+<span class="c1"># Default: pure linkml-store + TSV reports (preserves 0.2.x behavior)</span>
+<span class="n">OntologyLoaderController</span><span class="p">(</span>
+    <span class="n">source_ontology</span><span class="o">=</span><span class="s2">"envo"</span><span class="p">,</span>                          <span class="c1"># str or list[str]</span>
+    <span class="n">report_directory</span><span class="o">=</span><span class="n">tempfile</span><span class="o">.</span><span class="n">gettempdir</span><span class="p">(),</span>          <span class="c1"># only used in 'meticulous' mode</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">"meticulous"</span><span class="p">,</span>                               <span class="c1"># or 'fast-initial'</span>
+    <span class="n">closure</span><span class="o">=</span><span class="s2">"combined"</span><span class="p">,</span>                              <span class="c1"># str or list[str]</span>
+<span class="p">)</span><span class="o">.</span><span class="n">run_ontology_loader</span><span class="p">()</span>
+</pre></div>
+</div>
+<section id="fast-first-time-install-of-a-large-ontology">
+<h4>Fast first-time install of a large ontology<a class="headerlink" href="#fast-first-time-install-of-a-large-ontology" title="Link to this heading"></a></h4>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">OntologyLoaderController</span><span class="p">(</span>
+    <span class="n">source_ontology</span><span class="o">=</span><span class="s2">"ncbitaxon"</span><span class="p">,</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">"fast-initial"</span><span class="p">,</span>        <span class="c1"># raw pymongo insert_many, no upsert, no reports</span>
+    <span class="n">closure</span><span class="o">=</span><span class="s2">"isa"</span><span class="p">,</span>              <span class="c1"># is_a only; combined closure is too large for NCBITaxon</span>
+<span class="p">)</span><span class="o">.</span><span class="n">run_ontology_loader</span><span class="p">()</span>
+</pre></div>
+</div>
+</section>
+<section id="multiple-ontologies-in-one-invocation">
+<h4>Multiple ontologies in one invocation<a class="headerlink" href="#multiple-ontologies-in-one-invocation" title="Link to this heading"></a></h4>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">OntologyLoaderController</span><span class="p">(</span>
+    <span class="n">source_ontology</span><span class="o">=</span><span class="p">[</span><span class="s2">"envo"</span><span class="p">,</span> <span class="s2">"po"</span><span class="p">,</span> <span class="s2">"uberon"</span><span class="p">],</span>   <span class="c1"># processed sequentially in given order</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">"meticulous"</span><span class="p">,</span>
+<span class="p">)</span><span class="o">.</span><span class="n">run_ontology_loader</span><span class="p">()</span>
+</pre></div>
+</div>
+</section>
+<section id="using-with-an-existing-mongodb-connection">
+<h4>Using with an existing MongoDB connection<a class="headerlink" href="#using-with-an-existing-mongodb-connection" title="Link to this heading"></a></h4>
+<p>If you already have a MongoDB connection (e.g., in a Dagster/Dagit job), pass it directly:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pymongo</span><span class="w"> </span><span class="kn">import</span> <span class="n">MongoClient</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ontology_loader.ontology_load_controller</span><span class="w"> </span><span class="kn">import</span> <span class="n">OntologyLoaderController</span>
+
+<span class="n">mongo_client</span> <span class="o">=</span> <span class="n">MongoClient</span><span class="p">(</span><span class="s2">"mongodb://admin:password@localhost:27018/nmdc?authSource=admin"</span><span class="p">)</span>
+
+<span class="n">OntologyLoaderController</span><span class="p">(</span>
+    <span class="n">source_ontology</span><span class="o">=</span><span class="s2">"envo"</span><span class="p">,</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">"meticulous"</span><span class="p">,</span>
+    <span class="n">mongo_client</span><span class="o">=</span><span class="n">mongo_client</span><span class="p">,</span>   <span class="c1"># Pass the existing client</span>
+    <span class="n">db_name</span><span class="o">=</span><span class="s2">"nmdc"</span><span class="p">,</span>              <span class="c1"># Required when passing an existing client</span>
+<span class="p">)</span><span class="o">.</span><span class="n">run_ontology_loader</span><span class="p">()</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><strong>Note</strong>: When passing an existing MongoDB client, you must also provide <code class="docutils literal notranslate"><span class="pre">db_name</span></code>. The database name cannot be auto-determined from a MongoClient instance.</p>
+</div></blockquote>
+</section>
+</section>
+<section id="migrating-from-0-2-x">
+<h3>Migrating from 0.2.x<a class="headerlink" href="#migrating-from-0-2-x" title="Link to this heading"></a></h3>
+<p>The 0.2.x constructor signature (<code class="docutils literal notranslate"><span class="pre">source_ontology</span></code>, <code class="docutils literal notranslate"><span class="pre">output_directory</span></code>, <code class="docutils literal notranslate"><span class="pre">generate_reports</span></code>, <code class="docutils literal notranslate"><span class="pre">mongo_client</span></code>, <code class="docutils literal notranslate"><span class="pre">db_name</span></code>) continues to work as deprecated aliases. The exact call site in nmdc-runtime’s Dagster <code class="docutils literal notranslate"><span class="pre">load_ontology</span></code> op runs unchanged under 0.3.0; two <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> lines appear in the logs as a nudge.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>old kwarg</p></th>
+<th class="head"><p>new kwarg</p></th>
+<th class="head"><p>behavior</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">source_ontology=&lt;str&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">source_ontology=&lt;str</span> <span class="pre">|</span> <span class="pre">list[str]&gt;</span></code></p></td>
+<td><p>unchanged; now also accepts a list</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output_directory=&lt;str&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">report_directory=&lt;str&gt;</span></code></p></td>
+<td><p>renamed; old kwarg works as alias with <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>. Passing both raises.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">generate_reports=True</span></code></p></td>
+<td><p>(gone — implicit)</p></td>
+<td><p>no-op with <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> (True was always the default)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">generate_reports=False</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mode='fast-initial'</span></code></p></td>
+<td><p>mapped with <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>. If <code class="docutils literal notranslate"><span class="pre">mode</span></code> was also passed and isn’t <code class="docutils literal notranslate"><span class="pre">'meticulous'</span></code>, raises.</p></td>
+</tr>
+<tr class="row-even"><td><p>(none)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mode='meticulous'</span></code> (default)</p></td>
+<td><p>new; default preserves 0.2.x write path</p></td>
+</tr>
+<tr class="row-odd"><td><p>(none)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">closure='combined'</span></code> (default)</p></td>
+<td><p>new; default preserves 0.2.x ancestry behavior</p></td>
+</tr>
+</tbody>
+</table>
+<p>See <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code> for the full release note and a side-by-side migration code sample.</p>
+</section>
+<section id="testing-crud-operations-in-a-live-mongodb">
+<h3>Testing CRUD operations in a live MongoDB<a class="headerlink" href="#testing-crud-operations-in-a-live-mongodb" title="Link to this heading"></a></h3>
+<p>The test suite follows a single convention: <strong>tests that need MongoDB run automatically when MongoDB and credentials are available; they skip gracefully when not.</strong></p>
+<p>In practice:</p>
+<ul class="simple">
+<li><p><strong>Mock-only tests</strong> (e.g. <code class="docutils literal notranslate"><span class="pre">tests/test_mock_mongodb_loader.py</span></code>) run unconditionally — no MongoDB or credentials needed.</p></li>
+<li><p><strong>Tests that exercise a live MongoDB</strong> are gated by <code class="docutils literal notranslate"><span class="pre">MONGO_PASSWORD</span></code> (and a few additionally require <code class="docutils literal notranslate"><span class="pre">ENABLE_DB_TESTS=true</span></code> as an extra safety check against accidental writes against unintended databases). When the gating env vars are unset, those tests skip with a clear reason; when they are set, the tests connect to the MongoDB pointed at by the rest of the <code class="docutils literal notranslate"><span class="pre">MONGO_*</span></code> env vars.</p></li>
+</ul>
+<p>Required env vars when running the live-DB tests:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">MONGO_HOST</span><span class="o">=</span>localhost
+<span class="nb">export</span><span class="w"> </span><span class="nv">MONGO_PORT</span><span class="o">=</span><span class="m">27017</span><span class="w">            </span><span class="c1"># or whatever your local Mongo listens on</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">MONGO_USERNAME</span><span class="o">=</span>admin
+<span class="nb">export</span><span class="w"> </span><span class="nv">MONGO_PASSWORD</span><span class="o">=</span><span class="s2">"your_valid_password"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">MONGO_DB</span><span class="o">=</span>nmdc<span class="w">               </span><span class="c1"># read by the loader (see src/ontology_loader/mongo_db_config.py)</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">MONGO_DBNAME</span><span class="o">=</span>nmdc<span class="w">           </span><span class="c1"># read by tests/test_ontology_class_null_values.py — currently a separate name from MONGO_DB</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">ENABLE_DB_TESTS</span><span class="o">=</span><span class="nb">true</span><span class="w">        </span><span class="c1"># required by tests/test_ontology_load_controller.py</span>
+</pre></div>
+</div>
+<p>Then:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span><span class="nb">test</span>
+</pre></div>
+</div>
+<p>Same command runs without the env vars; the DB-gated tests just skip. Mock-only tests still run either way. This is intended both to prevent accidental writes against a live database when env
+vars aren’t deliberately set, and to make sure <code class="docutils literal notranslate"><span class="pre">MONGO_PASSWORD</span></code> is never hardcoded in the codebase.</p>
+<section id="safety-rules-for-db-writing-tests">
+<h4>Safety rules for DB-writing tests<a class="headerlink" href="#safety-rules-for-db-writing-tests" title="Link to this heading"></a></h4>
+<p>Any test that <strong>writes or modifies</strong> MongoDB documents must follow these rules:</p>
+<ol class="arabic simple">
+<li><p><strong>Use a dedicated scratch database or collection name</strong> — never the production names (<code class="docutils literal notranslate"><span class="pre">nmdc</span></code>, <code class="docutils literal notranslate"><span class="pre">ontology_class_set</span></code>, <code class="docutils literal notranslate"><span class="pre">ontology_relation_set</span></code>). The scratch name should be specific enough that it can’t collide with real data (e.g. <code class="docutils literal notranslate"><span class="pre">ontology_loader_smoke_test</span></code>).</p></li>
+<li><p><strong>Verify the target does not already exist before writing</strong> — if it does, the test must fail loudly with a clear message so the developer investigates rather than silently overwriting unrelated data.</p></li>
+<li><p><strong>Clean up unconditionally at the end</strong> — wrap the test in <code class="docutils literal notranslate"><span class="pre">try</span></code> / <code class="docutils literal notranslate"><span class="pre">finally</span></code> so the cleanup runs even when assertions fail.</p></li>
+</ol>
+<p>The smoke test <code class="docutils literal notranslate"><span class="pre">tests/test_cli_smoke.py::test_controller_end_to_end_against_live_mongo</span></code> shows the pattern.</p>
+</section>
+<section id="what-each-live-db-test-does">
+<h4>What each live-DB test does<a class="headerlink" href="#what-each-live-db-test-does" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>File</p></th>
+<th class="head"><p>What it touches</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tests/test_linkml_store_client_connections.py</span></code></p></td>
+<td><p>Verifies that both raw <code class="docutils literal notranslate"><span class="pre">pymongo</span></code> and linkml-store’s <code class="docutils literal notranslate"><span class="pre">Client</span></code> can establish a connection.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tests/test_ontology_class_null_values.py</span></code></p></td>
+<td><p>Inserts and reads ontology class docs to confirm boolean/text fields don’t store <code class="docutils literal notranslate"><span class="pre">null</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tests/test_ontology_load_controller.py</span></code></p></td>
+<td><p>Runs <code class="docutils literal notranslate"><span class="pre">OntologyLoaderController.run_ontology_loader()</span></code> against a small live ENVO load.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tests/test_cli_smoke.py::test_controller_end_to_end_against_live_mongo</span></code></p></td>
+<td><p>Stubs the heavy semsql step, runs the controller end-to-end against MongoDB, and verifies the expected documents.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="reset-collections-in-dev">
+<h3>Reset collections in dev<a class="headerlink" href="#reset-collections-in-dev" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>nmdc-runtime-test-mongo-1<span class="w"> </span>bash
+</pre></div>
+</div>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>mongosh<span class="w"> </span>mongodb://admin:root@mongo:27017/nmdc?authSource<span class="o">=</span>admin
+db.ontology_class_set.find<span class="o">({})</span>.pretty<span class="o">()</span>
+db.ontology_relation_set.find<span class="o">({})</span>.pretty<span class="o">()</span>
+db.biosample_set.find<span class="o">({})</span>.pretty<span class="o">()</span>
+db.ontology_class_set.drop<span class="o">()</span>
+db.ontology_relation_set.drop<span class="o">()</span>
+db.ontology_class_set.countDocuments<span class="o">()</span>
+db.ontology_relation_set.countDocuments<span class="o">()</span>
+</pre></div>
+</div>
+</section>
+<section id="excluding-subtrees">
+<h3>Excluding subtrees<a class="headerlink" href="#excluding-subtrees" title="Link to this heading"></a></h3>
+<p>Use <code class="docutils literal notranslate"><span class="pre">--exclude-descendants-of</span> <span class="pre">NCBITaxon:6656</span></code> to omit the proper
+<code class="docutils literal notranslate"><span class="pre">rdfs:subClassOf</span></code> descendants of Arthropoda while retaining Arthropoda itself
+and its relations to ancestors. Repeat the option for multiple CURIEs; every
+explicitly named term is retained, including nested selections. Exclusion is
+independent of <code class="docutils literal notranslate"><span class="pre">--closure</span></code> and applies in both loading modes to classes and to
+relations with either endpoint excluded. This filters the current load; it does
+not delete documents from an earlier load.</p>
+<p>The semsql source is opened read-only by both oaklib and the loader. Closure
+relations are excluded in SQL; classes and oaklib direct relationships use an
+in-memory set of excluded identifiers. Exclusion roots and counts are logged,
+not persisted. Omitting the option preserves the full load.</p>
+</section>
+</section>
+</section>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command-line options</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="cli.html#ontology-loader">ontology_loader</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="loading-and-updating.html">Loading and updating ontologies</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="loading-and-updating.html#choose-a-mode-and-closure">Choose a mode and closure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="loading-and-updating.html#load-into-a-local-mongodb">Load into a local MongoDB</a></li>
+<li class="toctree-l2"><a class="reference internal" href="loading-and-updating.html#retry-update-and-replace">Retry, update and replace</a></li>
+<li class="toctree-l2"><a class="reference internal" href="loading-and-updating.html#source-freshness-depends-on-the-mode">Source freshness depends on the mode</a></li>
+<li class="toctree-l2"><a class="reference internal" href="loading-and-updating.html#the-same-ontologies-in-the-kbase-lakehouse">The same ontologies in the KBase lakehouse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="loading-and-updating.html#known-gaps">Known gaps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="loading-and-updating.html#ncbitaxon-size">NCBITaxon size</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="modules.html">ontology_loader</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="ontology_loader.html">ontology_loader package</a></li>
 </ul>
 </li>
 </ul>
 </div>
-</section>
-<section id="indices-and-tables">
-<h1>Indices and tables<a class="headerlink" href="#indices-and-tables" title="Link to this heading"></a></h1>
-<ul class="simple">
-<li><p><a class="reference internal" href="genindex.html"><span class="std std-ref">Index</span></a></p></li>
-<li><p><a class="reference internal" href="py-modindex.html"><span class="std std-ref">Module Index</span></a></p></li>
-<li><p><a class="reference internal" href="search.html"><span class="std std-ref">Search Page</span></a></p></li>
-</ul>
-</section>
 
 
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="modules.html" class="btn btn-neutral float-right" title="ontology_loader" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="cli.html" class="btn btn-neutral float-right" title="Command-line options" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>
