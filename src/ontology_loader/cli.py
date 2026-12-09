@@ -62,17 +62,17 @@ logger = logging.getLogger(__name__)
     ),
 )
 def cli(source_ontologies, report_directory, mode, closures, exclude_descendants_of):
-    r"""
+    """
     Load one or more ontologies into MongoDB.
 
     Set MongoDB connection details via MONGO_HOST, MONGO_PORT, MONGO_USERNAME, MONGO_PASSWORD, MONGO_DB.
 
     Behavior contract:
 
-    \b
     - --mode meticulous (default): preserves Sierra/0.2.x behavior — pure linkml-store
       per-item upsert, force-refresh of the pystow cache, TSV reports written to
       --report-directory.
+
     - --mode fast-initial: maximum-throughput first-time install — raw pymongo
       insert_many, no upsert, no reporting, reuses the pystow cache if present.
     """
